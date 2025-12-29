@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Parser & Job Matcher</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab:hover {
+            color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #333;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        input[type="file"]:hover {
+            border-color: #764ba2;
+            background: #f8f9ff;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 1rem;
+            resize: vertical;
+            min-height: 150px;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+            display: none;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results {
+            margin-top: 30px;
+            display: none;
+        }
+
+        .results.show {
+            display: block;
+        }
+
+        .result-section {
+            background: #f8f9ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .result-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .score-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .score-label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .score-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+
+        .skill-tag {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            margin: 4px;
+            font-size: 0.9rem;
+        }
+
+        .skill-tag.missing {
+            background: #ff6b6b;
+        }
+
+        .skill-tag.matched {
+            background: #51cf66;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .status-excellent {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-good {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-moderate {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-low {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .info-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .info-item label {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .info-item .value {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .recommendations {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+
+        .recommendations ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .recommendations li {
+            padding: 10px;
+            margin: 5px 0;
+            background: #f8f9ff;
+            border-left: 3px solid #667eea;
+            border-radius: 4px;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 Resume Parser & Job Matcher</h1>
+            <p>AI-Powered Resume Analysis and Job Matching System</p>
+        </div>
+
+        <div class="card">
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('parse')">Parse Resume</button>
+                <button class="tab" onclick="switchTab('match')">Match with Job</button>
+            </div>
+
+            <!-- Parse Resume Tab -->
+            <div class="tab-content active" id="parse-tab">
+                <form id="parse-form">
+                    <div class="form-group">
+                        <label for="resume-file-parse">Upload Resume (PDF, DOCX, or TXT)</label>
+                        <input type="file" id="resume-file-parse" accept=".pdf,.docx,.txt" required>
+                    </div>
+                    <button type="submit" class="btn">Parse Resume</button>
+                </form>
+            </div>
+
+            <!-- Match with Job Tab -->
+            <div class="tab-content" id="match-tab">
+                <form id="match-form">
+                    <div class="form-group">
+                        <label for="resume-file-match">Upload Resume</label>
+                        <input type="file" id="resume-file-match" accept=".pdf,.docx,.txt" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="job-description">Job Description (Paste text or upload file)</label>
+                        <textarea id="job-description" placeholder="Paste job description here..."></textarea>
+                        <div style="margin-top: 10px;">
+                            <label for="job-file">Or upload job description file</label>
+                            <input type="file" id="job-file" accept=".pdf,.docx,.txt">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn">Match Resume with Job</button>
+                </form>
+            </div>
+
+            <div class="loader" id="loader"></div>
+            <div class="error" id="error-message"></div>
+
+            <!-- Results Section -->
+            <div class="results" id="results">
+                <div id="results-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(tab) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            
+            // Show selected tab
+            document.getElementById(tab + '-tab').classList.add('active');
+            event.target.classList.add('active');
+            
+            // Hide results when switching tabs
+            document.getElementById('results').classList.remove('show');
+            document.getElementById('error-message').classList.remove('show');
+        }
+
+        function showLoader() {
+            document.getElementById('loader').style.display = 'block';
+            document.getElementById('results').classList.remove('show');
+            document.getElementById('error-message').classList.remove('show');
+        }
+
+        function hideLoader() {
+            document.getElementById('loader').style.display = 'none';
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('show');
+            hideLoader();
+        }
+
+        // Parse Resume Form
+        document.getElementById('parse-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            showLoader();
+
+            const formData = new FormData();
+            const fileInput = document.getElementById('resume-file-parse');
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const response = await fetch('/api/parse', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                hideLoader();
+
+                if (result.success) {
+                    displayParseResults(result.data);
+                } else {
+                    showError(result.error || 'Failed to parse resume');
+                }
+            } catch (error) {
+                hideLoader();
+                showError('Error: ' + error.message);
+            }
+        });
+
+        // Match Resume Form
+        document.getElementById('match-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            showLoader();
+
+            const formData = new FormData();
+            const resumeFile = document.getElementById('resume-file-match').files[0];
+            const jobDescription = document.getElementById('job-description').value;
+            const jobFile = document.getElementById('job-file').files[0];
+
+            if (!resumeFile) {
+                showError('Please upload a resume');
+                return;
+            }
+
+            if (!jobDescription && !jobFile) {
+                showError('Please provide a job description or upload a job file');
+                return;
+            }
+
+            formData.append('resume_file', resumeFile);
+            
+            if (jobFile) {
+                formData.append('job_file', jobFile);
+            } else {
+                formData.append('job_description', jobDescription);
+            }
+
+            try {
+                const response = await fetch('/api/match', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                hideLoader();
+
+                if (result.success) {
+                    displayMatchResults(result.data);
+                } else {
+                    showError(result.error || 'Failed to match resume');
+                }
+            } catch (error) {
+                hideLoader();
+                showError('Error: ' + error.message);
+            }
+        });
+
+        function displayParseResults(data) {
+            const resultsDiv = document.getElementById('results-content');
+            
+            let skillsHtml = '';
+            for (const [category, skills] of Object.entries(data.skills)) {
+                if (skills.length > 0) {
+                    skillsHtml += `<p><strong>${category.replace(/_/g, ' ').toUpperCase()}:</strong></p>`;
+                    skills.forEach(skill => {
+                        skillsHtml += `<span class="skill-tag">${skill}</span>`;
+                    });
+                }
+            }
+
+            let educationHtml = '';
+            data.education.forEach(edu => {
+                educationHtml += `<div class="info-item">
+                    <label>Degree</label>
+                    <div class="value">${edu.degree}</div>
+                    <label style="margin-top: 10px;">Institution</label>
+                    <div class="value">${edu.institution}</div>
+                    <label style="margin-top: 10px;">Year</label>
+                    <div class="value">${edu.year}</div>
+                </div>`;
+            });
+
+            let experienceHtml = '';
+            data.experience.forEach(exp => {
+                experienceHtml += `<div class="info-item">
+                    <label>Role</label>
+                    <div class="value">${exp.role}</div>
+                    <label style="margin-top: 10px;">Company</label>
+                    <div class="value">${exp.company}</div>
+                    <label style="margin-top: 10px;">Duration</label>
+                    <div class="value">${exp.duration}</div>
+                </div>`;
+            });
+
+            resultsDiv.innerHTML = `
+                <div class="result-section">
+                    <h3>Personal Information</h3>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <label>Name</label>
+                            <div class="value">${data.name || 'Not found'}</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Email</label>
+                            <div class="value">${data.email || 'Not found'}</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Phone</label>
+                            <div class="value">${data.phone || 'Not found'}</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Experience</label>
+                            <div class="value">${data.total_experience_years} years</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="result-section">
+                    <h3>Skills</h3>
+                    ${skillsHtml}
+                </div>
+
+                <div class="result-section">
+                    <h3>Education</h3>
+                    <div class="info-grid">
+                        ${educationHtml}
+                    </div>
+                </div>
+
+                <div class="result-section">
+                    <h3>Experience</h3>
+                    <div class="info-grid">
+                        ${experienceHtml}
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('results').classList.add('show');
+        }
+
+        function displayMatchResults(data) {
+            const resultsDiv = document.getElementById('results-content');
+            const matchResults = data.match_results;
+            const atsScore = data.ats_score;
+
+            let statusClass = '';
+            if (matchResults.match_status === 'Excellent Match') statusClass = 'status-excellent';
+            else if (matchResults.match_status === 'Good Match') statusClass = 'status-good';
+            else if (matchResults.match_status === 'Moderate Match') statusClass = 'status-moderate';
+            else statusClass = 'status-low';
+
+            let matchedSkillsHtml = '';
+            matchResults.skill_match.matched_skills.forEach(skill => {
+                matchedSkillsHtml += `<span class="skill-tag matched">${skill}</span>`;
+            });
+
+            let missingSkillsHtml = '';
+            matchResults.skill_match.missing_skills.forEach(skill => {
+                missingSkillsHtml += `<span class="skill-tag missing">${skill}</span>`;
+            });
+
+            let recommendationsHtml = '';
+            matchResults.recommendation.forEach(rec => {
+                recommendationsHtml += `<li>${rec}</li>`;
+            });
+
+            resultsDiv.innerHTML = `
+                <div class="result-section">
+                    <h3>Candidate: ${data.candidate_name}</h3>
+                    <div class="score-card">
+                        <span class="score-label">Overall Match Score</span>
+                        <span class="score-value">${matchResults.overall_score}%</span>
+                    </div>
+                    <div style="text-align: center; margin-top: 10px;">
+                        <span class="status-badge ${statusClass}">${matchResults.match_status}</span>
+                    </div>
+                </div>
+
+                <div class="result-section">
+                    <h3>Detailed Scores</h3>
+                    <div class="score-card">
+                        <span class="score-label">Semantic Similarity</span>
+                        <span class="score-value">${matchResults.semantic_similarity}%</span>
+                    </div>
+                    <div class="score-card">
+                        <span class="score-label">Skill Match</span>
+                        <span class="score-value">${matchResults.skill_match.match_percentage}%</span>
+                    </div>
+                    <div class="score-card">
+                        <span class="score-label">Experience Match</span>
+                        <span class="score-value">${matchResults.experience_match ? '✓ Yes' : '✗ No'}</span>
+                    </div>
+                    <div class="score-card">
+                        <span class="score-label">Education Match</span>
+                        <span class="score-value">${matchResults.education_match ? '✓ Yes' : '✗ No'}</span>
+                    </div>
+                    <div class="score-card">
+                        <span class="score-label">ATS Score</span>
+                        <span class="score-value">${atsScore.ats_score}%</span>
+                    </div>
+                </div>
+
+                <div class="result-section">
+                    <h3>Matched Skills (${matchResults.skill_match.total_matched})</h3>
+                    ${matchedSkillsHtml || '<p>No matched skills found</p>'}
+                </div>
+
+                ${missingSkillsHtml ? `<div class="result-section">
+                    <h3>Missing Skills</h3>
+                    ${missingSkillsHtml}
+                </div>` : ''}
+
+                <div class="result-section">
+                    <h3>Recommendations</h3>
+                    <div class="recommendations">
+                        <ul>
+                            ${recommendationsHtml}
+                        </ul>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('results').classList.add('show');
+        }
+    </script>
+</body>
+</html>
